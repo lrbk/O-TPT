@@ -290,6 +290,8 @@ O-TPT 有 4 个可攻击面：F1 单模态、F2 无类先验、F3 无跨样本�
 
 O-TPT、A-TPT 和 SoC 都约束类别文本特征的几何关系。FPP 改变提示初始化，Rethinking the TPT Objective 改变测试时的优化目标，CoTS 则直接调整输出置信度。
 
+2026 年的新工作大致分成两派：**几何正则派**（A-TPT、SoC、Ro-TPT）修补 O-TPT「完全正交」的副作用；**目标/后处理派**（Rethinking、MMC、CoTS）绕开正则项，直接改优化目标或输出温度。下表后五行为 2026-12 复核时补充检索到的工作，CaCoD 虽在同方向但实际发表于 2025 年，单独标注。
+
 ### 论文方法
 
 | 方法 | 改动位置 | 核心机制 |
@@ -299,9 +301,14 @@ O-TPT、A-TPT 和 SoC 都约束类别文本特征的几何关系。FPP 改变提
 | O-TPT | 文本特征正则 | 对类别文本特征施加正交约束，拉开类别对。本仓库以此为原版基线。 [论文](https://arxiv.org/abs/2503.12096) |
 | A-TPT（ICLR 2026） | 文本特征正则 | 最大化单位球面上类别文本特征之间的最小夹角，直接优化最接近的类别对。 [论文](https://arxiv.org/abs/2510.26441) |
 | SoC（CVPR 2026） | 文本特征正则 | 用 Huber 正则限制对高相似度类别对的排斥力度，保留类别间的语义邻近关系。 [论文](https://arxiv.org/abs/2601.08617) |
-| FPP（CVPR 2026） | 提示初始化 | 在测试前用无数据的预训练把提示初始化到更平坦的损失区域，再进行测试时调优。 [论文与代码](https://github.com/YonseiML/fpp) |
+| FPP（CVPR 2026） | 提示初始化 | 在测试前用无数据的预训练把提示初始化到更平坦的损失区域，再进行测试时调优；含 alignment loss 与 flatness loss 两个目标，测试时无额外开销。 [论文](https://arxiv.org/abs/2604.27715) / [代码](https://github.com/YonseiML/fpp) |
 | Rethinking the TPT Objective（2026 年 8 月预印本） | 测试时优化目标 | 由增强视图构造目标分布，直接调整原图的预测，并根据增强证据的不确定性调节更新。 [预印本](https://arxiv.org/abs/2608.30230) |
 | CoTS / E-CoTS（2026 年 9 月预印本） | 输出置信度 | CoTS 使用零样本及适应后的置信度信号估计样本级正温度，保留原有类别排序。E-CoTS 加入预测集成，可能改变最终预测类别。 [预印本](https://arxiv.org/abs/2609.17386) |
+| MMC（ICASSP 2026） | 测试时优化目标 | Min-Max Calibration：双 prompt 机制，除熵最小化 prompt 外新增一个熵最大化的 calibration prompt，推理时在 logit 级组合以抵消过自信；可作为模块挂到任意熵方法上。 [IEEE](https://xplorestaging.ieee.org/document/11463915) |
+| Attention-Guided TPT（2026 年 5 月预印本） | 视图选择机制 | 用注意力引导改造 TPT 的高置信增强视图筛选，面向细粒度场景的鲁棒性，替代固定 `selection_p` 分位选择。 [预印本](https://arxiv.org/abs/2605.19956) |
+| ArgTca（2026 年 7 月预印本） | 文本/类嵌入结构 | 把（类，属性）对表示为符号属性图节点，用图注意力网络（GAT）对比学习生成结构感知嵌入，刻画属性间依赖。 [预印本](https://arxiv.org/abs/2607.07395) |
+| Ro-TPT（2026，The Visual Computer） | 文本特征正则 | Rotation-enhanced orthogonality-constrained TPT：在正交约束框架内对文本特征施加随机旋转，动态优化方向对齐，是 O-TPT 正交家族的直接变体。 [期刊](https://dl.acm.org/doi/abs/10.1007/s00371-026-04549-0) |
+| CaCoD（MLIC 2025，非 2026 工作） | 跨样本正则 | Confidence-Aware Contrastive Distillation：区分高/低置信样本，用对比蒸馏对齐其特征表示，无需标签或重训，即插即用；在 11 个细粒度数据集上验证。 [PMLR v278](https://proceedings.mlr.press/v278/wang25g.html) |
 
 ### 仓库实验与论文对照
 
@@ -312,5 +319,10 @@ O-TPT、A-TPT 和 SoC 都约束类别文本特征的几何关系。FPP 改变提
 | `trust_region` | 约束提示参数或文本特征偏离初始状态的幅度。 | 用同一入口的 λ=0 作为对照。FPP 改变提示的起点，trust-region 约束更新幅度。 |
 | `dual_guided_v2`、`safe_anchor`、`psr_im` | 分别探索双引导、安全锚点及结合信息最大化的适应策略，改变更新时所用的信号。 | 与原版 TPT 目标及基于增强视图的校准目标对照。 |
 | `adv_ortho` + 温度搜索 | 先做提示适应，再用温度调整输出置信度。`oracle_T` 记录事后温度搜索的结果。 | 在固定 logits 的条件下，用 CoTS 检查无测试标签的温度估计能获得多少收益。 [仓库实验汇总](log/unified_protocol_flower102_20260731_140943/summary.csv) |
+| `dual_guided_v2` | 双信号/门控更新，改变测试时优化目标。 | 与 MMC 的双 prompt（熵最小 + 熵最大）min-max 机制对照，比较门控残差与显式校准 prompt 的差异。 |
+| 视图选择（TPT 主流程 `selection_p`） | 高置信增强视图的筛选环节。 | 用 Attention-Guided TPT 检验注意力引导筛选相对固定分位选择的收益。 |
+| `nc_sem` / 语义先验 Gram | 类嵌入的语义结构建模。 | 与 ArgTca 的属性图 GAT 路线对照：同为注入类间结构，比较 Gram 矩阵与图神经网络两条实现路径。 |
+| 原版 O-TPT 正交约束 / `trust_region` | 文本特征正交正则与漂移约束。 | 与 Ro-TPT 对照：旋转增强正交是正交家族内改动最小的变体，可直接在 `custom_clip_iptp_bas` 上派生。 |
+| `cache_ortho` | 跨样本高置信原型缓存。 | 与 CaCoD 对照：两者都利用跨样本置信结构，区别在原型对偶损失与对比蒸馏损失。 |
 
 比较几何约束时，固定提示初始化、增强视图和更新步数。评估更新幅度时，先对齐 λ=0 的逐样本结果。评估后处理校准时，对同一组 logits 比较缩放前后的 ECE，同时记录 Top-1 准确率。各论文使用的骨干和数据集可能不同，跨方法的数值比较应基于同一评测协议。

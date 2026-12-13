@@ -1,0 +1,47 @@
+==============================================================================================================
+全后验锚定模拟 N=2463 K=102（门控信号 u=zero-shot 置信度）
+==============================================================================================================
+M0a pure adapted                   Acc= 69.14  ECE=3.529  NLL=1.6530  Brier=0.4128
+M0b pure zero-shot                 Acc= 67.28  ECE=2.516  NLL=1.6442  Brier=0.4359  ΔECE=-1.013 ΔNLL=-0.0088 ΔBrier=+0.0230
+
+【M1】硬门控凸混合 g=1[u<=tau]
+hard tau=0.30 (gate 9.8%)          Acc= 68.57  ECE=3.255  NLL=1.6388  Brier=0.4170  ΔECE=-0.274 ΔNLL=-0.0142 ΔBrier=+0.0041
+hard tau=0.40 (gate 20.3%)         Acc= 68.41  ECE=2.804  NLL=1.6309  Brier=0.4207  ΔECE=-0.725 ΔNLL=-0.0221 ΔBrier=+0.0079
+hard tau=0.50 (gate 30.2%)         Acc= 68.25  ECE=2.300  NLL=1.6298  Brier=0.4234  ΔECE=-1.229 ΔNLL=-0.0232 ΔBrier=+0.0106
+hard tau=0.60 (gate 39.9%)         Acc= 67.56  ECE=2.004  NLL=1.6292  Brier=0.4280  ΔECE=-1.525 ΔNLL=-0.0238 ΔBrier=+0.0151
+hard tau=0.70 (gate 47.9%)         Acc= 67.28  ECE=2.217  NLL=1.6365  Brier=0.4330  ΔECE=-1.312 ΔNLL=-0.0165 ΔBrier=+0.0202
+hard tau=0.80 (gate 57.9%)         Acc= 67.28  ECE=2.194  NLL=1.6436  Brier=0.4352  ΔECE=-1.335 ΔNLL=-0.0095 ΔBrier=+0.0224
+hard tau=0.90 (gate 69.7%)         Acc= 67.28  ECE=2.623  NLL=1.6456  Brier=0.4358  ΔECE=-0.906 ΔNLL=-0.0074 ΔBrier=+0.0230
+
+【M2】sigmoid 平滑门控 g=sigmoid((tau-u)/Ts)
+smooth tau=0.40 Ts=0.02            Acc= 68.66  ECE=3.043  NLL=1.6249  Brier=0.4192  ΔECE=-0.486 ΔNLL=-0.0281 ΔBrier=+0.0063
+smooth tau=0.40 Ts=0.05            Acc= 68.78  ECE=2.418  NLL=1.6167  Brier=0.4175  ΔECE=-1.111 ΔNLL=-0.0363 ΔBrier=+0.0046
+smooth tau=0.40 Ts=0.10            Acc= 68.90  ECE=2.819  NLL=1.6098  Brier=0.4162  ΔECE=-0.710 ΔNLL=-0.0432 ΔBrier=+0.0033
+smooth tau=0.50 Ts=0.02            Acc= 68.33  ECE=2.292  NLL=1.6252  Brier=0.4225  ΔECE=-1.237 ΔNLL=-0.0278 ΔBrier=+0.0097
+smooth tau=0.50 Ts=0.05            Acc= 68.37  ECE=3.171  NLL=1.6187  Brier=0.4213  ΔECE=-0.358 ΔNLL=-0.0343 ΔBrier=+0.0085
+smooth tau=0.50 Ts=0.10            Acc= 68.53  ECE=2.683  NLL=1.6123  Brier=0.4197  ΔECE=-0.846 ΔNLL=-0.0407 ΔBrier=+0.0069
+smooth tau=0.60 Ts=0.02            Acc= 67.44  ECE=2.128  NLL=1.6267  Brier=0.4272  ΔECE=-1.401 ΔNLL=-0.0263 ΔBrier=+0.0144
+smooth tau=0.60 Ts=0.05            Acc= 67.56  ECE=2.210  NLL=1.6238  Brier=0.4261  ΔECE=-1.319 ΔNLL=-0.0292 ΔBrier=+0.0132
+smooth tau=0.60 Ts=0.10            Acc= 67.68  ECE=2.439  NLL=1.6179  Brier=0.4240  ΔECE=-1.090 ΔNLL=-0.0351 ΔBrier=+0.0112
+smooth tau=0.70 Ts=0.02            Acc= 67.19  ECE=2.099  NLL=1.6355  Brier=0.4326  ΔECE=-1.430 ΔNLL=-0.0175 ΔBrier=+0.0198
+smooth tau=0.70 Ts=0.05            Acc= 67.19  ECE=2.540  NLL=1.6313  Brier=0.4310  ΔECE=-0.989 ΔNLL=-0.0217 ΔBrier=+0.0181
+smooth tau=0.70 Ts=0.10            Acc= 67.24  ECE=2.791  NLL=1.6244  Brier=0.4282  ΔECE=-0.738 ΔNLL=-0.0286 ΔBrier=+0.0153
+
+【M3】无参数门控
+g=1-u_zs                           Acc= 68.70  ECE=2.430  NLL=1.6073  Brier=0.4180  ΔECE=-1.099 ΔNLL=-0.0457 ΔBrier=+0.0051
+g=H(p_zs)/logK                     Acc= 69.27  ECE=2.794  NLL=1.6052  Brier=0.4149  ΔECE=-0.735 ΔNLL=-0.0478 ΔBrier=+0.0021
+
+【M4】argmax 保护混合（混合后若 argmax≠adapted argmax，整条回退 adapted）
+protected hard tau=0.50 flip=279   Acc= 69.14  ECE=2.814  NLL=1.6253  Brier=0.4185  ΔECE=-0.715 ΔNLL=-0.0277 ΔBrier=+0.0056
+protected hard tau=0.60 flip=317   Acc= 69.14  ECE=2.570  NLL=1.6205  Brier=0.4192  ΔECE=-0.959 ΔNLL=-0.0325 ΔBrier=+0.0063
+protected hard tau=0.70 flip=331   Acc= 69.14  ECE=2.532  NLL=1.6243  Brier=0.4221  ΔECE=-0.997 ΔNLL=-0.0287 ΔBrier=+0.0092
+protected hard tau=0.80 flip=331   Acc= 69.14  ECE=2.806  NLL=1.6313  Brier=0.4243  ΔECE=-0.723 ΔNLL=-0.0217 ΔBrier=+0.0114
+protected g=1-u flip=204           Acc= 69.14  ECE=2.884  NLL=1.6119  Brier=0.4166  ΔECE=-0.645 ΔNLL=-0.0411 ΔBrier=+0.0038
+
+【M5】KL(p_ad||p_zs) 诊断（KL 锚定损失的前提：不确定样本漂移是否更大）
+  KL 总体 mean=0.09039 median=0.04933
+  KL adapted-correct mean=0.07406  adapted-wrong mean=0.12697
+  KL vs u_zs Pearson=-0.5352 Spearman=-0.8098
+  KL vs entropy(zs) Pearson=0.5593
+
+完成。

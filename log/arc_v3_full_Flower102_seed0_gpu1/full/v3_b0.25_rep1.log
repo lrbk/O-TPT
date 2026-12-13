@@ -1,0 +1,34 @@
+Use GPU: 1 for training
+Initializing the contect with given words: [a_photo_of_a]
+Initial context: "a photo of a"
+Number of context words (tokens): 4
+=> Model created: visual backbone ViT-B/16
+=> Using native Torch AMP. Training in mixed precision.
+length of datset 1
+name id of dataset: Flower102
+evaluating: Flower102
+number of test samples: 2463
+Test: [ 199/2463]	Time  0.154 ( 0.162)	Acc@1   0.00 ( 70.00)	Acc@5   0.00 ( 84.50)
+Test: [ 399/2463]	Time  0.152 ( 0.157)	Acc@1 100.00 ( 70.25)	Acc@5 100.00 ( 85.00)
+Test: [ 599/2463]	Time  0.154 ( 0.155)	Acc@1   0.00 ( 72.50)	Acc@5   0.00 ( 85.17)
+Test: [ 799/2463]	Time  0.154 ( 0.154)	Acc@1 100.00 ( 72.38)	Acc@5 100.00 ( 84.88)
+Test: [ 999/2463]	Time  0.150 ( 0.154)	Acc@1 100.00 ( 71.50)	Acc@5 100.00 ( 85.30)
+Test: [1199/2463]	Time  0.163 ( 0.154)	Acc@1 100.00 ( 71.83)	Acc@5 100.00 ( 86.00)
+Test: [1399/2463]	Time  0.167 ( 0.154)	Acc@1 100.00 ( 71.57)	Acc@5 100.00 ( 85.36)
+Test: [1599/2463]	Time  0.153 ( 0.154)	Acc@1   0.00 ( 71.81)	Acc@5 100.00 ( 85.50)
+Test: [1799/2463]	Time  0.152 ( 0.154)	Acc@1 100.00 ( 71.72)	Acc@5 100.00 ( 85.11)
+Test: [1999/2463]	Time  0.153 ( 0.154)	Acc@1 100.00 ( 70.90)	Acc@5 100.00 ( 84.85)
+Test: [2199/2463]	Time  0.149 ( 0.154)	Acc@1 100.00 ( 70.77)	Acc@5 100.00 ( 84.77)
+Test: [2399/2463]	Time  0.151 ( 0.154)	Acc@1 100.00 ( 71.25)	Acc@5 100.00 ( 85.08)
+ *  Acc@1 71.214 Acc@5 85.059
+acc:  71.21396670726756
+ece:  2.2913311343826113
+=> Acc. on testset [Flower102]: @1 71.2139663696289/ @5 85.05887603759766
+======== Result Summary ========
+params: nstep	lr	bs
+params: 1	    0.005	64
+		 [set_id] 		 Top-1 acc. 		 Top-5 acc.
+Flower102	
+
+71.21	
+

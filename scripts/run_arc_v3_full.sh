@@ -36,6 +36,7 @@ read_top5() { awk -F, '$1=="Top-5 acc."{gsub(/\r/,"",$2);print $2}' "$1" | head 
 cfg_args() {
   case "$1" in
     otpt_baseline) echo "--run_type tpt_otpt --lambda_term 18" ;;
+    v3_b0.1)       echo "--run_type tpt_otpt --lambda_term 18 --use_arc_v3 --lam_arc_v3 0.1 --arc_v3_gate entropy" ;;
     v3_b0.25)      echo "--run_type tpt_otpt --lambda_term 18 --use_arc_v3 --lam_arc_v3 0.25 --arc_v3_gate entropy" ;;
     v3_b0.5)       echo "--run_type tpt_otpt --lambda_term 18 --use_arc_v3 --lam_arc_v3 0.5 --arc_v3_gate entropy" ;;
     v3_b1)         echo "--run_type tpt_otpt --lambda_term 18 --use_arc_v3 --lam_arc_v3 1.0 --arc_v3_gate entropy" ;;

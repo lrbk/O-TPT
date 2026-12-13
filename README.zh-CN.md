@@ -210,14 +210,29 @@ O-TPT-sync/
 
 ### 9.3 主结果（Flower102，2463 样本，seed=0，ViT-B/16，每配置 3 次重复）
 
-| 配置 | Acc（均值±标准差） | ECE（均值±标准差） | ΔAcc | ΔECE |
-|---|---|---|---|---|
-| O-TPT baseline（λ=18） | 69.21 ± 0.05 | 3.56 ± 0.16 | — | — |
-| **v3 β=0.25（推荐主配置）** | **71.24 ± 0.04** | 2.33 ± 0.04 | **+2.03** | **−1.23** |
-| v3 β=0.5 | 70.97 ± 0.03 | 2.49 ± 0.02 | +1.76 | −1.07 |
-| v3 β=1.0 | 70.72 ± 0.07 | 2.26 ± 0.08 | +1.51 | −1.30 |
+| 配置 | Acc（均值±标准差） | ECE（均值±标准差） | Top-5 | ΔAcc | ΔECE |
+|---|---|---|---|---|---|
+| O-TPT baseline（λ=18） | 69.21 ± 0.05 | 3.56 ± 0.16 | 85.17 | — | — |
+| **v3 β=0.1（推荐主配置）** | **71.47 ± 0.04** | 2.30 ± 0.08 | **85.23** | **+2.26** | **−1.26** |
+| v3 β=0.25（稳健备选） | 71.24 ± 0.04 | 2.33 ± 0.04 | 85.11 | +2.03 | −1.23 |
+| v3 β=0.5 | 70.97 ± 0.03 | 2.49 ± 0.02 | 85.06 | +1.76 | −1.07 |
+| v3 β=1.0 | 70.72 ± 0.07 | 2.26 ± 0.08 | 84.97 | +1.51 | −1.30 |
 
-三个 β 点的 ECE 降幅均远超项目 0.3 噪声带（CUDA 运行间 σ≈0.06），且 Acc 同时反超基线；Top-5 仅变化 −0.06～−0.20，说明校正只在头部候选间重排、不破坏大类知识。原始 CSV 与汇总见 [log/arc_v3_full_summary.txt](log/arc_v3_full_summary.txt)。
+四个 β 点的 ECE 降幅（−1.07～−1.30）均远超项目 0.3 噪声带（CUDA 运行间 σ≈0.06），且 Acc 同时反超基线（+1.51～+2.26），不存在"用 Acc 换校准"的权衡；Top-5 仅变化 −0.20～+0.06，说明校正只在头部候选间重排、不破坏大类知识。
+
+**超参鲁棒性**：β 从 0.1 到 1.0 跨一个数量级，ECE 始终落在 2.26–2.49 的窄带内；Acc 随 β 减小单调上升（70.72→71.47），曲线平滑无尖峰。β=0.1 为全场 Acc 最优点，β=0.25 对运行间波动更不敏感（std=0.04），可作稳健备选。
+
+**门控消融（固定 β=0.5，3 次重复）**：
+
+| 门控形式 | Acc（均值±标准差） | ECE（均值±标准差） | vs entropy 门控 |
+|---|---|---|---|
+| **entropy（无参数，g=H(p_zs)/log K）** | **70.97 ± 0.03** | 2.49 ± 0.02 | — |
+| linear（线性门控） | 70.81 ± 0.03 | 2.49 ± 0.07 | Acc −0.16，ECE 持平 |
+| none（恒等门控，g≡1） | 69.95 ± 0.09 | 2.47 ± 0.07 | Acc −1.02，ECE 持平 |
+
+三种门控的 ECE 几乎相同（2.47–2.49），但去掉门控后 Acc 显著下滑 1.02——**门控的作用是保护 Acc 而非改善 ECE**：它让高置信样本豁免校正、完整保留适应带来的 W→C 收益，仅对不确定样本拉回锚点。无参数 entropy 门控即最优形式，无需引入可学习参数。
+
+原始 CSV 与汇总见 [log/arc_v3_full_summary.txt](log/arc_v3_full_summary.txt) 与 [log/arc_v3_ablation_summary.txt](log/arc_v3_ablation_summary.txt)（21 个全量 CSV 的完整均值±标准差、Δ 与噪声带判定）。
 
 ### 9.4 Novelty 定位（2025–2026 文献排雷）
 
@@ -240,9 +255,13 @@ GPU_ID=0 TAG_LIST="smoke_baseline smoke_v3_b1" bash scripts/run_arc_v3_smoke.sh
 GPU_ID=0 REPS=3 TAG_LIST="otpt_baseline v3_b0.5"  bash scripts/run_arc_v3_full.sh
 GPU_ID=1 REPS=3 TAG_LIST="v3_b0.25 v3_b1"          bash scripts/run_arc_v3_full.sh
 
-# 汇总并做噪声带判定
+# 消融：β=0.1 细网格 + β=0.5 下门控对照（entropy 结果已在主队列）
+GPU_ID=1 REPS=3 TAG_LIST="v3_b0.1"                         bash scripts/run_arc_v3_full.sh
+GPU_ID=0 REPS=3 TAG_LIST="v3_b0.5_linear v3_b0.5_nogate"  bash scripts/run_arc_v3_full.sh
+
+# 汇总并做噪声带判定（覆盖主网格 + 消融共 21 个 CSV）
 python scripts/summarize_arc_v3.py log/arc_v3_full_Flower102_seed0_gpu0 \
-                                   log/arc_v3_full_Flower102_seed0_gpu1
+                                   log/arc_v3_full_Flower102_seed0_gpu1 | tee log/arc_v3_ablation_summary.txt
 ```
 
 ## 10. 快速开始

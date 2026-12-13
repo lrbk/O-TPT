@@ -1,0 +1,19 @@
+tag                  n | Acc                Top5               ECE               
+--------------------------------------------------------------------------------------
+otpt_baseline        3 |  69.21 +/-  0.05    85.17 +/-  0.02     3.56 +/-  0.16  
+v3_b0.1              3 |  71.47 +/-  0.04    85.23 +/-  0.02     2.30 +/-  0.08  
+v3_b0.25             3 |  71.24 +/-  0.04    85.11 +/-  0.04     2.33 +/-  0.04  
+v3_b0.5              3 |  70.97 +/-  0.03    85.06 +/-  0.00     2.49 +/-  0.02  
+v3_b0.5_linear       3 |  70.81 +/-  0.03    85.05 +/-  0.02     2.49 +/-  0.07  
+v3_b0.5_nogate       3 |  69.95 +/-  0.09    84.98 +/-  0.03     2.47 +/-  0.07  
+v3_b1                3 |  70.72 +/-  0.07    84.97 +/-  0.02     2.26 +/-  0.08  
+
+delta vs otpt_baseline (positive ECE delta = worse calibration):
+tag              dAcc           dECE           verdict
+----------------------------------------------------------------------
+v3_b0.1           +2.26         -1.26        ECE significantly lower; Acc gain exceeds noise band
+v3_b0.25          +2.03         -1.23        ECE significantly lower; Acc gain exceeds noise band
+v3_b0.5           +1.76         -1.07        ECE significantly lower; Acc gain exceeds noise band
+v3_b0.5_linear    +1.60         -1.07        ECE significantly lower; Acc gain exceeds noise band
+v3_b0.5_nogate    +0.74         -1.09        ECE significantly lower; Acc gain exceeds noise band
+v3_b1             +1.51         -1.30        ECE significantly lower; Acc gain exceeds noise band

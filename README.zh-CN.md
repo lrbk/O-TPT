@@ -1,5 +1,7 @@
 # O-TPT 复现与改进实验仓库 —— 文件说明
 
+**组会资料** · [从 TPT 到 ARC-TPT：中文综述](docs/TPT-review-zh.md) · [下载组会 PDF（14 页）](docs/TPT-ARC-TPT-group-meeting-zh.pdf)
+
 > 本仓库是对 CVPR 2025 论文 **[O-TPT](https://arxiv.org/abs/2503.12096)**（Orthogonality Constraints for Calibrating Test-time Prompt Tuning in Vision-Language Models）的复现，并在原版基础上派生了多个测试时提示调优（TPT）校准改进变体。论文原版说明见 [README.md](README.md)（英文）。
 
 ## 目录

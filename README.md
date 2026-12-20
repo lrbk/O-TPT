@@ -1,5 +1,7 @@
 # 🚀O-TPT: Orthogonality Constraints for Calibrating Test-time Prompt Tuning in Vision-Language Models (CVPR 2025 - highlighted(Top- 13%)) 
 
+**组会资料** · [从 TPT 到 ARC-TPT：中文综述](docs/TPT-review-zh.md) · [下载组会 PDF（14 页）](docs/TPT-ARC-TPT-group-meeting-zh.pdf)
+
 > 📄 本仓库的文件结构与各模块说明（中文）：[README.zh-CN.md](README.zh-CN.md)
 
 

@@ -236,6 +236,8 @@ O-TPT-sync/
 
 原始 CSV 与汇总见 [log/arc_v3_full_summary.txt](log/arc_v3_full_summary.txt) 与 [log/arc_v3_ablation_summary.txt](log/arc_v3_ablation_summary.txt)（21 个全量 CSV 的完整均值±标准差、Δ 与噪声带判定）。
 
+**跨数据集阶段性结果（2026-12-13 完成）**：固定 β=0.1，在 DTD（1692 样本）与 OxfordPets（3669 样本）上各做 3 次重复。相对同数据集的 O-TPT，ECE 分别下降 1.61 与 0.56，但准确率同时下降 2.19 与 1.25，NLL 与 Brier 也变差。第 9.1 节描述的"适应导致过度自信"只在 Flower102 上成立：DTD 的过度自信主要来自零样本模型，OxfordPets 上适应反而改善了校准。完整数据、与事后校准及简单混合的比较见[论文初稿](paper/ARC-TPT_draft_zh-CN.md)第 6.5 节和 [log/arc_v3_multi_posthoc.txt](log/arc_v3_multi_posthoc.txt)，复现命令见第 9.5 节。
+
 ### 9.4 Novelty 定位（2025–2026 文献排雷）
 
 | 相关工作 | 占位方式 | 与 v3 的本质差异 |

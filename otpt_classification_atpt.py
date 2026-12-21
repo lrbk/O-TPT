@@ -390,7 +390,7 @@ def compute_arc_v3_zeroshot_anchor(model, args, cons):
     return p_zs, g_ent, g_lin
 
 
-def compute_arc_v3_posterior_anchor_loss(model, args, cons, anchor):
+def compute_arc_v3_posterior_anchor_loss(model, args, cons, anchor, view_consensus=None):
     """ARC-TPT v3: uncertainty-gated zero-shot posterior KL conservation.
 
     Empirical premise (full Flower102, 2463 samples, paired zero-shot vs adapted
@@ -428,8 +428,31 @@ def compute_arc_v3_posterior_anchor_loss(model, args, cons, anchor):
     p_ad = log_p_ad.exp()
     log_p_zs = p_zs.clamp_min(1e-9).log()
     # explicit KL(p_ad || p_zs): avoids the swapped-argument ambiguity of
-    # F.kl_div; gradient w.r.t. the adapted logits is simply (p_ad - p_zs).
+    # F.kl_div; logit derivative i is p_i * (log(p_i/q_i) - KL(p||q)).
     kl = (p_ad * (log_p_ad - log_p_zs)).sum(dim=-1)
+
+    # Objective variant (default "kl" keeps the original v3 loss unchanged):
+    #   floor    : relu(H(p_zs) - H(p_ad)) -- penalize only sharpening below the
+    #              zero-shot entropy; there is no explicit class target.
+    #   viewgate : kl, but the gate is scaled by (1 - w) with
+    #              w = relu(consensus[argmax p_ad] - consensus[argmax p_zs]), the
+    #              confident-view consensus (phase 1, pre-update) in favour of
+    #              the adapted class over the zero-shot class. View-supported
+    #              flips are anchored less strongly.
+    #   em_clean : control -- entropy minimization on the original view, i.e. the
+    #              same clean-view gradient path without any zero-shot target.
+    v3_mode = getattr(args, "arc_v3_mode", "kl")
+    term = kl
+    if v3_mode == "floor":
+        h_zs = -(p_zs * log_p_zs).sum(dim=-1)
+        h_ad = -(p_ad * log_p_ad).sum(dim=-1)
+        term = F.relu(h_zs - h_ad)
+    elif v3_mode == "viewgate":
+        term = kl
+    elif v3_mode == "em_clean":
+        # control: same clean-view gradient path, no zero-shot target --
+        # plain entropy minimization on the original view in phase 2
+        term = -(p_ad * log_p_ad).sum(dim=-1)
 
     mode = getattr(args, "arc_v3_gate", "entropy")
     if mode == "linear":
@@ -438,7 +461,12 @@ def compute_arc_v3_posterior_anchor_loss(model, args, cons, anchor):
         gate = torch.ones_like(g_ent)
     else:
         gate = g_ent
-    loss = (gate * kl).mean()
+    if v3_mode == "viewgate" and view_consensus is not None:
+        a = p_ad.argmax(dim=-1)
+        z = p_zs.argmax(dim=-1)
+        w = (view_consensus[a] - view_consensus[z]).clamp(0.0, 1.0)
+        gate = gate * (1.0 - w)
+    loss = (gate * term).mean()
 
     _dbg = os.environ.get("ARC_V3_DEBUG")
     if _dbg:
@@ -449,10 +477,24 @@ def compute_arc_v3_posterior_anchor_loss(model, args, cons, anchor):
                 "g_ent": float(g_ent.mean().item()),
                 "g_lin": float(g_lin.mean().item()),
                 "kl": float(kl.mean().item()),
+                "term": float(term.mean().item()),
                 "zs_conf": float(p_zs.max(dim=-1).values.mean().item()),
                 "ad_conf": float(p_ad.max(dim=-1).values.mean().item()),
             }) + "\n")
     return loss
+
+
+def compute_arc_v3_gate_mean(args, anchor):
+    """Per-sample mean of the configured v3 uncertainty gate as a python float."""
+    p_zs, g_ent, g_lin = anchor
+    mode = getattr(args, "arc_v3_gate", "entropy")
+    if mode == "linear":
+        gate = g_lin
+    elif mode == "none":
+        gate = torch.ones_like(g_ent)
+    else:
+        gate = g_ent
+    return float(gate.mean().item())
 
 
 def compute_arc_geometry_stats(model, topk=5, feats=None, post=None):
@@ -544,7 +586,7 @@ def accuracy(output, target, topk=(1,)):
             res.append(correct_k.mul_(100.0 / batch_size))
         return res
 
-def test_time_tuning(model, inputs, optimizer, scaler, args, cons):
+def test_time_tuning(model, inputs, optimizer, scaler, args, cons, optim_state=None):
     output = None
     output2 = None
     single_output = None
@@ -558,6 +600,7 @@ def test_time_tuning(model, inputs, optimizer, scaler, args, cons):
     # step. model.reset() runs immediately before this function in the eval
     # loop, so ctx is at ctx_init_state here. No grad, no state mutation.
     arc_v3_anchor = None
+    v3_view_consensus = None
     if getattr(args, "use_arc_v3", False) and 'otpt' in args.run_type:
         arc_v3_anchor = compute_arc_v3_zeroshot_anchor(model, args, cons)
     for j in range(args.tta_steps):
@@ -572,6 +615,13 @@ def test_time_tuning(model, inputs, optimizer, scaler, args, cons):
                     #print("Output shape:", output.shape)
                     #Output shape: torch.Size([64, 47]) >> 64 Augmented views
 
+                if j == 0 and getattr(args, "rival_cache", None):
+                    # First row is the original view; keep it out of the vote.
+                    logits = output.detach().float()
+                    views, _ = select_confident_samples(logits[1:], args.selection_p)
+                    args.rival_pre = (logits[:1].softmax(-1), views.softmax(-1).mean(0))
+                    text = F.normalize(model.textfeatures_.detach().float(), dim=-1)
+                    args.rival_neighbors = (text @ text.T).fill_diagonal_(-float("inf")).argmax(1)
                 if selected_idx is not None:
                     output = output[selected_idx]
                 else:
@@ -579,6 +629,7 @@ def test_time_tuning(model, inputs, optimizer, scaler, args, cons):
                    
                     softmax_out = torch.softmax(output,dim=-1)
                     soft_mean = torch.mean(softmax_out,dim=0)
+                    v3_view_consensus = soft_mean.detach()
                                         
                     
                     number_of_class = output.shape[1]
@@ -728,7 +779,7 @@ def test_time_tuning(model, inputs, optimizer, scaler, args, cons):
 
     # ARC-TPT v3 corrective phase (two-phase per-sample update).
     # A KL anchor folded into the single O-TPT loss would be silent: at the init
-    # point p_ad == p_zs, so KL(p_ad || p_zs) == 0 and its gradient (p_ad - p_zs)
+    # point p_ad == p_zs, so KL(p_ad || p_zs) == 0 and its logit gradient
     # is also exactly zero. After the O-TPT step above the ctx has drifted -- full
     # Flower102 evidence puts the post-step KL at ~0.07 (correct) / ~0.13 (wrong)
     # -- where the uncertainty-gated KL has a real gradient. This second step
@@ -737,12 +788,28 @@ def test_time_tuning(model, inputs, optimizer, scaler, args, cons):
     # ones (g ~= 0). The first phase is byte-identical to the O-TPT baseline, so
     # v3 differs only by this additive anchor correction.
     if getattr(args, "use_arc_v3", False) and 'otpt' in args.run_type and args.tta_steps > 0:
+        phase2_lr = None
+        if getattr(args, "arc_v3_reset_opt", False) and optim_state is not None:
+            # start phase 2 from a clean AdamW state: no momentum / variance from
+            # phase 1 is carried into the correction step. Adam's first step is
+            # scale-invariant, so under a reset beta and the gate-as-loss-weight
+            # no longer set the step size; the per-sample gate is applied to the
+            # phase-2 lr instead to keep the "uncertain samples are corrected
+            # more strongly" semantics.
+            optimizer.load_state_dict(optim_state)
+            phase2_lr = (args.lr if args.arc_v3_lr is None else args.arc_v3_lr) * \
+                compute_arc_v3_gate_mean(args, arc_v3_anchor)
+            for _pg in optimizer.param_groups:
+                _pg["lr"] = phase2_lr
         optimizer.zero_grad()
         anchor_loss = args.lam_arc_v3 * compute_arc_v3_posterior_anchor_loss(
-            model, args, cons, arc_v3_anchor)
+            model, args, cons, arc_v3_anchor, v3_view_consensus)
         scaler.scale(anchor_loss).backward()
         scaler.step(optimizer)
         scaler.update()
+        if phase2_lr is not None:
+            for _pg in optimizer.param_groups:
+                _pg["lr"] = args.lr
 
     if args.cocoop:
         return pgen_ctx
@@ -1051,7 +1118,7 @@ def test_time_adapt_eval(val_loader, model, model_state, optimizer, optim_state,
             optimizer.load_state_dict(optim_state)
             #for each image updating the prompt parameter
             #images shape for tunning: torch.Size([64, 3, 224, 224])
-            test_time_tuning(model, images, optimizer, scaler, args,cons)
+            test_time_tuning(model, images, optimizer, scaler, args,cons, optim_state=optim_state)
         else:
             with torch.no_grad():
                 with torch.cuda.amp.autocast():
@@ -1082,6 +1149,13 @@ def test_time_adapt_eval(val_loader, model, model_state, optimizer, optim_state,
             else:
                 ipdb.set_trace()      
 
+        if getattr(args, "rival_cache", None):
+            import json
+            z, v = args.rival_pre
+            a = softmax_output.detach().float().flatten()
+            with open(args.rival_cache, "a") as stream:
+                stream.write(json.dumps(dict(i=i, y=target.item(), z=z.flatten().tolist(),
+                    v=v.tolist(), a=a.tolist(), neighbor=args.rival_neighbors[a.argmax()].item())) + "\n")
         #maximum confidence of the softmax_output and its index
         max_confidence, max_index = torch.max(softmax_output, 1)
  
@@ -1176,6 +1250,7 @@ if __name__ == '__main__':
     parser.add_argument('--lam_trust_region', type=float, default=0.0, help='weight for trust-region drift penalty')
     parser.add_argument('--trust_region_mode', type=str, default='ctx', choices=['ctx', 'text', 'both'], help='trust-region penalty space')
     # A-TPT (ICLR 2026) angular diversity args --------------------------------
+    parser.add_argument('--rival_cache', default=None, help='export pre-update clean/view probabilities and nearest text rival for paired evaluation')
     parser.add_argument('--max_test_samples', type=int, default=None, help='evaluate a deterministic subset for quick smoke experiments')
     parser.add_argument('--use_atpt', action='store_true', default=False, help='replace O-TPT Householder penalty with A-TPT angular diversity')
     parser.add_argument('--lam_atpt', type=float, default=0.0, help='weight for the angular diversity term (L = L_TPT + lam_atpt * (-min_angle))')
@@ -1201,6 +1276,9 @@ if __name__ == '__main__':
     parser.add_argument('--use_arc_v3', action='store_true', default=False, help='enable v3 per-sample zero-shot posterior KL anchor (additive on O-TPT)')
     parser.add_argument('--lam_arc_v3', type=float, default=0.0, help='weight beta for the v3 corrective anchor step after the O-TPT update: beta * g * KL(p_ad || p_zs)')
     parser.add_argument('--arc_v3_gate', type=str, default='entropy', choices=['entropy', 'linear', 'none'], help='v3 uncertainty gate: normalized entropy H/logK (default), 1-confidence, or constant 1')
+    parser.add_argument('--arc_v3_mode', type=str, default='kl', choices=['kl', 'floor', 'viewgate', 'em_clean'], help='v3 phase-2 objective: kl=posterior KL to zero-shot (original v3); floor=penalize only sharpening below zero-shot entropy; viewgate=kl with view-supported flips anchored less; em_clean=control, entropy minimization on the original view')
+    parser.add_argument('--arc_v3_reset_opt', action='store_true', default=False, help='v3 phase-2 starts from a clean AdamW state (no momentum carry-over from phase 1)')
+    parser.add_argument('--arc_v3_lr', type=float, default=None, help='v3 phase-2 base lr when --arc_v3_reset_opt is on (default: --lr); multiplied by the per-sample gate')
     # ------------------------------------------------
 
     args = parser.parse_args()
@@ -1211,5 +1289,3 @@ if __name__ == '__main__':
     #result_dict = {'max_confidence': [], 'prediction': [], 'label': []}
     main(args)
     #acc, ece = Calculator(result_dict)
-
-

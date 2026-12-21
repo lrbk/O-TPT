@@ -36,9 +36,21 @@ cfg_args() {
   case "$1" in
     zeroshot)      echo "--run_type tpt_otpt --lambda_term 18 --tta_steps 0" ;;
     otpt_baseline) echo "--run_type tpt_otpt --lambda_term 18" ;;
+    otpt_2step)    echo "--run_type tpt_otpt --lambda_term 18 --tta_steps 2" ;;
+    otpt_lr8.35)   echo "--run_type tpt_otpt --lambda_term 18 --lr 0.00835" ;;
+    v3_b0)         echo "--run_type tpt_otpt --lambda_term 18 --use_arc_v3 --lam_arc_v3 0 --arc_v3_gate entropy" ;;
+    v3_b0.02)      echo "--run_type tpt_otpt --lambda_term 18 --use_arc_v3 --lam_arc_v3 0.02 --arc_v3_gate entropy" ;;
+    v3_b0.05)      echo "--run_type tpt_otpt --lambda_term 18 --use_arc_v3 --lam_arc_v3 0.05 --arc_v3_gate entropy" ;;
     v3_b0.1)       echo "--run_type tpt_otpt --lambda_term 18 --use_arc_v3 --lam_arc_v3 0.1 --arc_v3_gate entropy" ;;
     v3_b0.25)      echo "--run_type tpt_otpt --lambda_term 18 --use_arc_v3 --lam_arc_v3 0.25 --arc_v3_gate entropy" ;;
     v3_b0.5)       echo "--run_type tpt_otpt --lambda_term 18 --use_arc_v3 --lam_arc_v3 0.5 --arc_v3_gate entropy" ;;
+    floor_b0.1)    echo "--run_type tpt_otpt --lambda_term 18 --use_arc_v3 --lam_arc_v3 0.1 --arc_v3_gate entropy --arc_v3_mode floor" ;;
+    viewgate_b0.1) echo "--run_type tpt_otpt --lambda_term 18 --use_arc_v3 --lam_arc_v3 0.1 --arc_v3_gate entropy --arc_v3_mode viewgate" ;;
+    emclean)      echo "--run_type tpt_otpt --lambda_term 18 --use_arc_v3 --lam_arc_v3 0.1 --arc_v3_gate none --arc_v3_mode em_clean" ;;
+    reset_lr0.5)   echo "--run_type tpt_otpt --lambda_term 18 --use_arc_v3 --lam_arc_v3 0.1 --arc_v3_gate entropy --arc_v3_reset_opt --arc_v3_lr 0.0005" ;;
+    reset_lr1)     echo "--run_type tpt_otpt --lambda_term 18 --use_arc_v3 --lam_arc_v3 0.1 --arc_v3_gate entropy --arc_v3_reset_opt --arc_v3_lr 0.001" ;;
+    reset_lr2.5)   echo "--run_type tpt_otpt --lambda_term 18 --use_arc_v3 --lam_arc_v3 0.1 --arc_v3_gate entropy --arc_v3_reset_opt --arc_v3_lr 0.0025" ;;
+    reset_lr5)     echo "--run_type tpt_otpt --lambda_term 18 --use_arc_v3 --lam_arc_v3 0.1 --arc_v3_gate entropy --arc_v3_reset_opt --arc_v3_lr 0.005" ;;
     *) echo "" ;;
   esac
 }

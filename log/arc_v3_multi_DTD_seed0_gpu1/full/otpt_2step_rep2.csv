@@ -1,0 +1,9 @@
+params: nstep,lr,bs
+2026-12-20 21:48:10,params: 2 0.005 64
+,[set_id],Top-1 acc.,Top-5 acc.
+2,0,2,6,-,1,2,-,2,0, ,2,1,:,4,8,:,1,0
+,DTD
+Top-1 acc.,46.87
+Top-5 acc.,74.76
+Accuracy,46.81
+ECE.,19.96

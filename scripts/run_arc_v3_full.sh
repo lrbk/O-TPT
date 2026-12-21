@@ -36,14 +36,28 @@ read_top5() { awk -F, '$1=="Top-5 acc."{gsub(/\r/,"",$2);print $2}' "$1" | head 
 cfg_args() {
   case "$1" in
     otpt_baseline) echo "--run_type tpt_otpt --lambda_term 18" ;;
+    v3_b0)         echo "--run_type tpt_otpt --lambda_term 18 --use_arc_v3 --lam_arc_v3 0 --arc_v3_gate entropy" ;;
     v3_b0.1)       echo "--run_type tpt_otpt --lambda_term 18 --use_arc_v3 --lam_arc_v3 0.1 --arc_v3_gate entropy" ;;
     v3_b0.25)      echo "--run_type tpt_otpt --lambda_term 18 --use_arc_v3 --lam_arc_v3 0.25 --arc_v3_gate entropy" ;;
+    v3_b0.02)      echo "--run_type tpt_otpt --lambda_term 18 --use_arc_v3 --lam_arc_v3 0.02 --arc_v3_gate entropy" ;;
+    v3_b0.05)      echo "--run_type tpt_otpt --lambda_term 18 --use_arc_v3 --lam_arc_v3 0.05 --arc_v3_gate entropy" ;;
     v3_b0.5)       echo "--run_type tpt_otpt --lambda_term 18 --use_arc_v3 --lam_arc_v3 0.5 --arc_v3_gate entropy" ;;
     v3_b1)         echo "--run_type tpt_otpt --lambda_term 18 --use_arc_v3 --lam_arc_v3 1.0 --arc_v3_gate entropy" ;;
     v3_b5)         echo "--run_type tpt_otpt --lambda_term 18 --use_arc_v3 --lam_arc_v3 5.0 --arc_v3_gate entropy" ;;
     v3_b10)        echo "--run_type tpt_otpt --lambda_term 18 --use_arc_v3 --lam_arc_v3 10.0 --arc_v3_gate entropy" ;;
     v3_b0.5_linear) echo "--run_type tpt_otpt --lambda_term 18 --use_arc_v3 --lam_arc_v3 0.5 --arc_v3_gate linear" ;;
     v3_b0.5_nogate) echo "--run_type tpt_otpt --lambda_term 18 --use_arc_v3 --lam_arc_v3 0.5 --arc_v3_gate none" ;;
+    # controls: two full O-TPT steps (same extra update, no anchor gradient)
+    otpt_2step)    echo "--run_type tpt_otpt --lambda_term 18 --tta_steps 2" ;;
+    # phase-2 objective variants (default-off switches, same beta / gate as v3_b0.1)
+    floor_b0.1)    echo "--run_type tpt_otpt --lambda_term 18 --use_arc_v3 --lam_arc_v3 0.1 --arc_v3_gate entropy --arc_v3_mode floor" ;;
+    viewgate_b0.1) echo "--run_type tpt_otpt --lambda_term 18 --use_arc_v3 --lam_arc_v3 0.1 --arc_v3_gate entropy --arc_v3_mode viewgate" ;;
+    emclean)      echo "--run_type tpt_otpt --lambda_term 18 --use_arc_v3 --lam_arc_v3 0.1 --arc_v3_gate none --arc_v3_mode em_clean" ;;
+    # clean AdamW state in phase 2; step size = arc_v3_lr * gate (beta is inert under Adam)
+    reset_lr0.5)   echo "--run_type tpt_otpt --lambda_term 18 --use_arc_v3 --lam_arc_v3 0.1 --arc_v3_gate entropy --arc_v3_reset_opt --arc_v3_lr 0.0005" ;;
+    reset_lr1)     echo "--run_type tpt_otpt --lambda_term 18 --use_arc_v3 --lam_arc_v3 0.1 --arc_v3_gate entropy --arc_v3_reset_opt --arc_v3_lr 0.001" ;;
+    reset_lr2.5)   echo "--run_type tpt_otpt --lambda_term 18 --use_arc_v3 --lam_arc_v3 0.1 --arc_v3_gate entropy --arc_v3_reset_opt --arc_v3_lr 0.0025" ;;
+    reset_lr5)     echo "--run_type tpt_otpt --lambda_term 18 --use_arc_v3 --lam_arc_v3 0.1 --arc_v3_gate entropy --arc_v3_reset_opt --arc_v3_lr 0.005" ;;
     *) echo "" ;;
   esac
 }

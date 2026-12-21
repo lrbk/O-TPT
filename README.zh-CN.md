@@ -189,6 +189,8 @@ O-TPT-sync/
 
 ## 9. ARC-TPT v3 方法专章：不确定度门控的零样本后验 KL 守恒
 
+> 本节保留早期假设与复现记录。后续零梯度与匹配学习率对照已复现 Flower102 的改善，不能归因于 KL。见[修订论文](paper/ARC-TPT_draft_zh-CN.md)、[三数据集完整消融](paper/ARC-controls.md)、[步长一致性实验](paper/step-bracket.md)和[A-TPT 近邻实验协议](paper/rival-protocol.md)。`--arc_v3_mode` 可选 `kl`（默认）、`floor`、`viewgate`、`em_clean`；`--arc_v3_reset_opt` 开启后用 `--arc_v3_lr` 控制乘门控前的第二步学习率。新增的 `--rival_cache` 默认关闭。
+
 ### 9.1 问题定位（全部基于 Flower102 全量 2463 样本的逐样本 JSONL/CSV 证据）
 
 1. **适应的代价是校准**：同口径对照下 zero-shot 为 Acc 67.32 / ECE 2.53，O-TPT 适应后 69.22 / 3.47——适应换来 +1.95 Acc，却使 ECE 恶化 1.07，且 91.5% 的 ECE 贡献来自**过自信**。

@@ -1,0 +1,9 @@
+params: nstep,lr,bs
+2026-12-20 23:53:01,params: 1 0.005 64
+,[set_id],Top-1 acc.,Top-5 acc.
+2,0,2,6,-,1,2,-,2,0, ,2,3,:,5,3,:,0,1
+,Flower102
+Top-1 acc.,71.09
+Top-5 acc.,85.18
+Accuracy,71.13
+ECE.,2.22

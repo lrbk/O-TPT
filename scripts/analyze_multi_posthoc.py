@@ -2,11 +2,15 @@
 # -*- coding: utf-8 -*-
 """跨数据集逐样本后验分析（纯 CPU）：premise 检查、事后校准头对头、翻转统计、简单混合基线。
 
-输入各数据集 RUN_ROOT/post/ 下的 zeroshot / otpt_baseline / v3_b0.1 的 rep1 后验 dump
-（由 run_arc_v3_multidata.sh DUMP_POST=1 产出，三份同序同 label）。
+输入各数据集 RUN_ROOT/post/ 下的 *_rep1.jsonl 后验 dump
+（由 run_arc_v3_multidata.sh DUMP_POST=1 产出，同一数据集内各 dump 同序同 label）。
+目录下有哪些 tag 就分析哪些 tag，其余（ZAEC / SaLS / 简单混合）只在
+zeroshot / otpt_baseline 两个 tag 都存在时给出。
 
 用法：python scripts/analyze_multi_posthoc.py [> log/arc_v3_multi_posthoc.txt]
 """
+import glob
+import os
 import sys
 from pathlib import Path
 
@@ -18,9 +22,13 @@ from zaec_posthoc_sim import load, metrics, sals, softmax_np, zaec  # noqa: E402
 
 EPS = 1e-12
 RUNS = {
+    "Flower102": ROOT / "log" / "arc_v3_multi_Flower102_seed0_gpu1" / "post",
     "DTD": ROOT / "log" / "arc_v3_multi_DTD_seed0_gpu0" / "post",
     "Pets": ROOT / "log" / "arc_v3_multi_Pets_seed0_gpu1" / "post",
 }
+ORDER = ["zeroshot", "otpt_baseline", "otpt_2step", "v3_b0", "v3_b0.02", "v3_b0.05",
+         "v3_b0.1", "v3_b0.25", "v3_b0.5", "floor_b0.1", "viewgate_b0.1",
+         "reset_lr0.5", "reset_lr1", "reset_lr2.5", "reset_lr5", "emclean"]
 
 
 def over_under(p, y):
@@ -81,28 +89,45 @@ def mixing(p_ad, p_zs, y):
 
 def main():
     for name, d in RUNS.items():
-        p_zs, y = load(d / "zeroshot_rep1.jsonl")
-        p_ad, y2 = load(d / "otpt_baseline_rep1.jsonl")
-        p_v3, y3 = load(d / "v3_b0.1_rep1.jsonl")
-        assert (y == y2).all() and (y == y3).all(), f"{name}: 三份 dump 顺序不一致"
+        files = {os.path.basename(f)[:-len("_rep1.jsonl")]: f
+                 for f in glob.glob(str(d / "*_rep1.jsonl"))}
+        if not files:
+            continue
+        tags = [t for t in ORDER if t in files] + sorted(t for t in files if t not in ORDER)
+        post = {t: load(files[t]) for t in tags}
+        # a dump still being written has fewer rows; drop it instead of failing
+        n_full = max(len(v[1]) for v in post.values())
+        for t in list(post):
+            if len(post[t][1]) != n_full:
+                print(f"  [跳过] {t}: 行数 {len(post[t][1])} != {n_full}（dump 未写完）")
+                del post[t]
+                tags.remove(t)
+        y0 = post[tags[0]][1]
+        for t in tags:
+            assert (post[t][1] == y0).all(), f"{name}: dump {t} 与 {tags[0]} 顺序不一致"
         print("=" * 112)
-        print(f"{name}  N={len(y)}  K={p_ad.shape[1]}   (rep1 后验 dump)")
+        print(f"{name}  N={len(y0)}  K={post[tags[0]][0].shape[1]}   (rep1 后验 dump)")
         print("=" * 112)
-        row("zero-shot", p_zs, y)
-        row("O-TPT baseline", p_ad, y)
-        row("ARC-TPT v3 b=0.1", p_v3, y)
-        p_zaec, dg = zaec(p_zs, p_ad)
-        row("O-TPT + ZAEC(事后)", p_zaec, y)
-        row("O-TPT + SaLS(事后)", sals(p_zs, p_ad), y)
-        p_zaec_v3, _ = zaec(p_zs, p_v3)
-        row("v3 + ZAEC(串联)", p_zaec_v3, y)
-        print(f"  [ZAEC 诊断] 被调整样本占比 {100*dg['adjusted_frac']:.1f}%  T中位数 {dg['T_median']:.2f}"
-              f"  argmax翻转 {dg['argmax_flips']}")
+        for t in tags:
+            row(t, post[t][0], y0)
+        if "zeroshot" in post and "otpt_baseline" in post:
+            p_zs, p_ad = post["zeroshot"][0], post["otpt_baseline"][0]
+            p_zaec, dg = zaec(p_zs, p_ad)
+            row("O-TPT + ZAEC(事后)", p_zaec, y0)
+            row("O-TPT + SaLS(事后)", sals(p_zs, p_ad), y0)
+            print(f"  [ZAEC 诊断] 被调整样本占比 {100*dg['adjusted_frac']:.1f}%  T中位数 {dg['T_median']:.2f}"
+                  f"  argmax翻转 {dg['argmax_flips']}")
         print("  【翻转统计】")
-        flips(p_zs, p_ad, y, "zs", "O-TPT")
-        flips(p_zs, p_v3, y, "zs", "v3")
-        flips(p_ad, p_v3, y, "O-TPT", "v3")
-        mixing(p_ad, p_zs, y)
+        if "zeroshot" in post:
+            for t in tags:
+                if t != "zeroshot":
+                    flips(post["zeroshot"][0], post[t][0], y0, "zs", t)
+        if "otpt_baseline" in post:
+            for t in tags:
+                if t not in ("zeroshot", "otpt_baseline"):
+                    flips(post["otpt_baseline"][0], post[t][0], y0, "O-TPT", t)
+        if "zeroshot" in post and "otpt_baseline" in post:
+            mixing(post["otpt_baseline"][0], post["zeroshot"][0], y0)
         print()
 
 

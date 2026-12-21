@@ -7,10 +7,6 @@ repo=${1:?pass the publication checkout}
 out="$src/log/rival_loop"
 for ((i=0;i<960;i++)); do
   [[ ! -s "$out/results.md" ]] || break
-  if [[ -f "$out/run.lock" ]] && flock -n "$out/run.lock" true; then
-    echo 'GPU queue exited before producing a complete report' >&2
-    exit 1
-  fi
   sleep 60
 done
 test -s "$out/results.md"

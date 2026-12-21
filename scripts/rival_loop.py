@@ -24,6 +24,14 @@ def predict(a, z, v, neighbor):
         p = a.copy()
         p[rows[:, None], cols] = (av + mass * conditional) / 2
         yield tag, p
+    # Fallback family: preserve the adapted probability spectrum while letting
+    # pooled views rank classes, or intervene only on clean/augmented disagreement.
+    pooled = (a + v) / 2
+    ranked = np.argsort(-pooled, axis=1, kind="stable")
+    p = np.empty_like(a)
+    p[rows[:, None], ranked] = np.take_along_axis(a, order, axis=1)
+    yield "view_rank_only", p
+    yield "disagreement_mix", np.where((v.argmax(1) != first)[:, None], pooled, a)
 
 
 def score(path, ds, size):
@@ -56,9 +64,10 @@ def cell(root, ds, seed, base):
 
 
 def decide(root):
-    candidates = []
-    for base in ("otpt", "atpt"):
-        for name in ("runner_up", "text_neighbor", "all_view_mix", "clean_zs_mix", "clean"):
+    for stage, rules in enumerate((("runner_up", "text_neighbor", "all_view_mix", "clean_zs_mix", "clean"),
+                                   ("view_rank_only", "disagreement_mix")), 1):
+        candidates = []
+        for base, name in ((b,r) for b in ("otpt","atpt") for r in rules):
             d = []
             for ds in SIZES:
                 a = cell(root, ds, 0, base)[name]
@@ -67,8 +76,10 @@ def decide(root):
             d = np.array(d)
             if d[:, 0].min() >= -.3 and d[:, 1].max() <= .3 and d[:, 1].mean() <= -.3 and max(d[:, 2:].mean(0)) <= 0:
                 candidates.append((d[:, 1].mean(), -d[:, 0].mean(), base, name))
-    _, _, base, name = min(candidates, default=(0, 0, "stop", "none"))
-    return dict(base=base, rule=name, passed=len(candidates))
+        if candidates:
+            _, _, base, name = min(candidates)
+            return dict(base=base, rule=name, passed=len(candidates), stage=stage)
+    return dict(base="stop", rule="none", passed=0, stage=2)
 
 
 def report(root):
